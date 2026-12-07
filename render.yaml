@@ -41,11 +41,13 @@ services:
       - key: Swagger__Enabled
         value: "true"
       - key: Google__ClientId
-        value: "924927421966-qcqec2u9kpeggje18p29d08u7ohb69fd.apps.googleusercontent.com"
+        value: "90935583170-5sul031o8gj7fp9ls4m5ti32fescv6hi.apps.googleusercontent.com"
       # Native apps mint ID tokens with their own `aud`, so each platform's client ID must be
       # accepted too or a valid app sign-in is rejected. Public identifiers, not secrets.
       - key: Google__IosClientId
-        value: "924927421966-tv3vpqmmvgmj0e95auqh6jhbvo8bbd77.apps.googleusercontent.com"
+        value: "90935583170-iguukjctefnr2aq51dek98guii9toad7.apps.googleusercontent.com"
+      - key: Google__AndroidClientId
+        value: "90935583170-vovhdigjpmmhr8re2ba60466r2ge9ihb.apps.googleusercontent.com"
       - key: PhotoValidation__RequireSamePerson
         value: "false"
       - key: Brand__LogoUrl
