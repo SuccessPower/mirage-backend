@@ -106,6 +106,7 @@ public sealed class MirageDbContext(DbContextOptions<MirageDbContext> options)
         base.OnModelCreating(builder);
         builder.HasDefaultSchema("mirage");
         builder.Entity<ApplicationUser>().Property(x => x.IsNewsletterSubscribed).HasDefaultValue(true);
+        builder.Entity<ApplicationUser>().Property(x => x.IsActivityEmailSubscribed).HasDefaultValue(true);
         builder.ApplyConfigurationsFromAssembly(typeof(MirageDbContext).Assembly);
     }
 }

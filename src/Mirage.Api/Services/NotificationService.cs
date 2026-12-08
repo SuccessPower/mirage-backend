@@ -10,7 +10,7 @@ using Mirage.Infrastructure.Identity;
 namespace Mirage.Api.Services;
 
 public sealed class NotificationService(IMirageDbContext db, IHubContext<NotificationHub> hub,
-    IEmailService email, UserManager<ApplicationUser> userManager, PushSender push)
+    IEmailService email, UserManager<ApplicationUser> userManager, PushSender push, IConfiguration configuration)
 {
     // Push goes out for everything except the genuinely ambient events — a buzz for every profile
     // view or ended conversation trains people to turn notifications off. These still land in-app.
@@ -234,12 +234,12 @@ public sealed class NotificationService(IMirageDbContext db, IHubContext<Notific
         string? actionUrl, string? actionLabel, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user?.Email is null) return;
+        if (user?.Email is null || !user.IsActivityEmailSubscribed) return;
 
         var displayName = await db.Profiles.AsNoTracking()
             .Where(x => x.UserId == userId).Select(x => x.DisplayName).SingleOrDefaultAsync(cancellationToken);
 
         await email.SendNotificationEmailAsync(user.Email, displayName ?? "there", type, title, body,
-            actionUrl, actionLabel, cancellationToken);
+            ActivityEmailUnsubscribe.BuildUrl(userId, configuration), actionUrl, actionLabel, cancellationToken);
     }
 }

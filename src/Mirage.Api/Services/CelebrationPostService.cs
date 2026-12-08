@@ -175,7 +175,7 @@ public sealed class CelebrationPostService(MirageDbContext db, IEmailService ema
             .Select(p => new { p.UserId, p.DisplayName, p.TimeZoneId, p.DateOfBirth, p.WeddingAnniversaryDate })
             .ToDictionaryAsync(p => p.UserId, cancellationToken);
         var addresses = await db.Users.AsNoTracking()
-            .Where(u => recipientIds.Contains(u.Id) && u.Email != null)
+            .Where(u => recipientIds.Contains(u.Id) && u.Email != null && u.IsActivityEmailSubscribed)
             .ToDictionaryAsync(u => u.Id, u => u.Email!, cancellationToken);
 
         // The anniversary date is normally mirrored onto both spouses' profiles, but a couple
@@ -215,7 +215,8 @@ public sealed class CelebrationPostService(MirageDbContext db, IEmailService ema
                     // celebration entry (and the banner while it's live) is shown.
                     var celebrationUrl = $"{appUrl}/profiles/{recipientId}";
                     if (await email.SendCelebrationEmailAsync(address, profile.DisplayName, entry.Type,
-                            celebrationUrl, cancellationToken))
+                            celebrationUrl, ActivityEmailUnsubscribe.BuildUrl(appUrl, recipientId, configuration),
+                            cancellationToken))
                     {
                         entry.MarkEmailSent(recipientId);
                         await db.SaveChangesAsync(cancellationToken);

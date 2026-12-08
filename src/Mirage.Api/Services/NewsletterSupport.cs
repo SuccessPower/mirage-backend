@@ -47,9 +47,34 @@ public static class NewsletterUnsubscribe
         $"{appUrl}/newsletter-unsubscribe?token={Uri.EscapeDataString(CreateToken(userId, configuration))}";
 
     public static string CreateToken(Guid userId, IConfiguration configuration) =>
-        $"{Encode(userId.ToByteArray())}.{Encode(Sign(userId, configuration))}";
+        UnsubscribeToken.Create(userId, configuration, purpose: string.Empty);
 
-    public static bool TryReadUserId(string? token, IConfiguration configuration, out Guid userId)
+    public static bool TryReadUserId(string? token, IConfiguration configuration, out Guid userId) =>
+        UnsubscribeToken.TryRead(token, configuration, purpose: string.Empty, out userId);
+}
+
+/// <summary>Unsubscribe links for automated activity emails (re-engagement, notifications, profile visits,
+/// celebrations). Signed for a different purpose than newsletter links, so neither can switch off the other.</summary>
+public static class ActivityEmailUnsubscribe
+{
+    private const string Purpose = "activity-email";
+
+    public static string BuildUrl(string appUrl, Guid userId, IConfiguration configuration) =>
+        $"{appUrl.TrimEnd('/')}/email-unsubscribe?token={Uri.EscapeDataString(UnsubscribeToken.Create(userId, configuration, Purpose))}";
+
+    public static string BuildUrl(Guid userId, IConfiguration configuration) =>
+        BuildUrl(configuration["Frontend:BaseUrl"] ?? "https://www.themiragehub.com", userId, configuration);
+
+    public static bool TryReadUserId(string? token, IConfiguration configuration, out Guid userId) =>
+        UnsubscribeToken.TryRead(token, configuration, Purpose, out userId);
+}
+
+internal static class UnsubscribeToken
+{
+    public static string Create(Guid userId, IConfiguration configuration, string purpose) =>
+        $"{Encode(userId.ToByteArray())}.{Encode(Sign(userId, configuration, purpose))}";
+
+    public static bool TryRead(string? token, IConfiguration configuration, string purpose, out Guid userId)
     {
         userId = Guid.Empty;
         var parts = (token ?? string.Empty).Split('.');
@@ -59,18 +84,22 @@ public static class NewsletterUnsubscribe
             var idBytes = Decode(parts[0]);
             if (idBytes.Length != 16) return false;
             var candidate = new Guid(idBytes);
-            if (!CryptographicOperations.FixedTimeEquals(Decode(parts[1]), Sign(candidate, configuration))) return false;
+            if (!CryptographicOperations.FixedTimeEquals(Decode(parts[1]), Sign(candidate, configuration, purpose))) return false;
             userId = candidate;
             return true;
         }
         catch (FormatException) { return false; }
     }
 
-    private static byte[] Sign(Guid userId, IConfiguration configuration)
+    // An empty purpose signs the bare user id, which is what newsletter links already in inboxes carry.
+    private static byte[] Sign(Guid userId, IConfiguration configuration, string purpose)
     {
         var key = configuration["Jwt:SigningKey"]
             ?? throw new InvalidOperationException("Jwt:SigningKey is required to sign unsubscribe links.");
-        return HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), userId.ToByteArray());
+        var payload = purpose.Length == 0
+            ? userId.ToByteArray()
+            : [.. Encoding.UTF8.GetBytes(purpose + ":"), .. userId.ToByteArray()];
+        return HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), payload);
     }
 
     private static string Encode(byte[] value) => Convert.ToBase64String(value)

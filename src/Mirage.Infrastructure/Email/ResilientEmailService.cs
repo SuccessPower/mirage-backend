@@ -69,18 +69,19 @@ public sealed class ResilientEmailService : IEmailService
     public bool HasNotificationTemplate(NotificationType type) => EmailTemplates.HasTemplate(type);
 
     public async Task SendProfileVisitEmailAsync(string toEmail, string displayName, string visitorName,
-        string? visitorAvatarUrl, bool revealIdentity, string profileUrl,
+        string? visitorAvatarUrl, bool revealIdentity, string profileUrl, string unsubscribeUrl,
         CancellationToken cancellationToken = default) =>
         await SendAsync(toEmail,
             revealIdentity ? $"{visitorName} viewed your Mirage profile" : "Someone viewed your Mirage profile",
             EmailTemplates.ProfileVisit(displayName, visitorName, visitorAvatarUrl, revealIdentity, profileUrl),
-            cancellationToken);
+            cancellationToken, unsubscribeUrl: unsubscribeUrl);
 
     public async Task SendNotificationEmailAsync(string toEmail, string displayName, NotificationType type,
-        string title, string body, string? actionUrl = null, string? actionLabel = null,
+        string title, string body, string unsubscribeUrl, string? actionUrl = null, string? actionLabel = null,
         CancellationToken cancellationToken = default) =>
         await SendAsync(toEmail, title,
-            EmailTemplates.Notification(type, displayName, title, body, actionUrl, actionLabel), cancellationToken);
+            EmailTemplates.Notification(type, displayName, title, body, actionUrl, actionLabel), cancellationToken,
+            unsubscribeUrl: unsubscribeUrl);
 
     public Task<bool> SendContactEmailAsync(string recipientEmail, string senderName, string senderEmail,
         string country, string reason, string message, CancellationToken cancellationToken = default) =>
@@ -108,19 +109,20 @@ public sealed class ResilientEmailService : IEmailService
             EmailTemplates.ConductWarning(displayName, message, deadline, profileUrl), cancellationToken);
 
     public Task<bool> SendCelebrationEmailAsync(string toEmail, string displayName, CelebrationType type,
-        string storyUrl, CancellationToken cancellationToken = default)
+        string storyUrl, string unsubscribeUrl, CancellationToken cancellationToken = default)
     {
         var subject = type == CelebrationType.Birthday
             ? $"🎉 Happy Birthday, {displayName}!"
             : $"💍 Happy Anniversary, {displayName}!";
-        return SendAsync(toEmail, subject, EmailTemplates.Celebration(type, displayName, storyUrl), cancellationToken);
+        return SendAsync(toEmail, subject, EmailTemplates.Celebration(type, displayName, storyUrl), cancellationToken,
+            unsubscribeUrl: unsubscribeUrl);
     }
 
     public Task<bool> SendReEngagementEmailAsync(string toEmail, string displayName, string title, string intro,
         string appUrl, IReadOnlyList<(string Heading, string Blurb, string Url)> highlights,
-        CancellationToken cancellationToken = default) =>
+        string unsubscribeUrl, CancellationToken cancellationToken = default) =>
         SendAsync(toEmail, title, EmailTemplates.ReEngagement(displayName, title, intro, appUrl, highlights),
-            cancellationToken);
+            cancellationToken, unsubscribeUrl: unsubscribeUrl);
 
     public Task<bool> SendNewsletterAsync(string toEmail, string displayName, string subject, string title,
         string excerpt, string contentHtml, IReadOnlyList<string> imageUrls, string newsletterUrl,
@@ -145,9 +147,10 @@ public sealed class ResilientEmailService : IEmailService
                 NewsletterEmailTemplate.MastheadUrl(_configuration)), cancellationToken);
 
     private async Task<bool> SendAsync(string to, string subject, string html,
-        CancellationToken cancellationToken, string? replyTo = null, string? fromName = null)
+        CancellationToken cancellationToken, string? replyTo = null, string? fromName = null,
+        string? unsubscribeUrl = null)
     {
-        var message = new EmailTransportMessage(to, subject, ApplyBranding(html), replyTo, fromName);
+        var message = new EmailTransportMessage(to, subject, ApplyBranding(html, unsubscribeUrl), replyTo, fromName);
         foreach (var transport in _transports)
         {
             if (!transport.IsConfigured)
@@ -179,7 +182,7 @@ public sealed class ResilientEmailService : IEmailService
         return false;
     }
 
-    private string ApplyBranding(string html)
+    private string ApplyBranding(string html, string? unsubscribeUrl)
     {
         html = EnsureColorSchemeMetadata(html);
         var appUrl = _configuration["Frontend:BaseUrl"]?.Trim().TrimEnd('/') is { Length: > 0 } configuredAppUrl
@@ -214,9 +217,10 @@ public sealed class ResilientEmailService : IEmailService
         }
 
         // Templates that ship their own footer opt out, otherwise a newsletter ends up with two of them stacked.
-        if (selfBranded) return html;
+        if (selfBranded)
+            return unsubscribeUrl is null ? html : UnsubscribeNotice.AppendToBody(html, unsubscribeUrl);
         var bodyEnd = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-        return bodyEnd < 0 ? html : html.Insert(bodyEnd, BuildSocialFooter());
+        return bodyEnd < 0 ? html : html.Insert(bodyEnd, BuildSocialFooter(unsubscribeUrl));
     }
 
     private static string EnsureColorSchemeMetadata(string html)
@@ -240,7 +244,7 @@ public sealed class ResilientEmailService : IEmailService
     /// <summary>The footer every other Mirage email carries. Same shape as the newsletter's — logo lockup,
     /// round badges, tagline — in the dark palette those templates use, so the whole estate reads as one sender.
     /// Badges are lettered rather than icon images because most clients block remote images by default.</summary>
-    private string BuildSocialFooter()
+    private string BuildSocialFooter(string? unsubscribeUrl)
     {
         var networks = new (string Label, string Glyph, string? Url)[]
         {
@@ -286,6 +290,7 @@ public sealed class ResilientEmailService : IEmailService
                   {badges}
                 </tr></table>
                 <p style="margin:14px 0 0;font-family:Georgia,serif;font-style:italic;font-size:12px;line-height:1.7;color:#AAA1BC;">A faith-integrated home for relationships worth building.</p>
+                {(unsubscribeUrl is null ? "" : UnsubscribeNotice.Html(unsubscribeUrl))}
               </td></tr>
             </table>
             """;

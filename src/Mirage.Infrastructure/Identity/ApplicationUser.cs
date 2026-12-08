@@ -19,6 +19,10 @@ public sealed class ApplicationUser : IdentityUser<Guid>
     public bool IsNewsletterSubscribed { get; set; } = true;
     public DateTimeOffset? NewsletterSubscribedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    // Opt-out for automated, non-security emails: re-engagement nudges, notification emails,
+    // profile visits and celebrations. Separate from the newsletter so leaving one keeps the other.
+    public bool IsActivityEmailSubscribed { get; set; } = true;
+
     // Stamped when the user's last realtime connection drops, so chat peers can show
     // "last seen 10:42" once they go offline. Null means never connected since the feature shipped.
     public DateTimeOffset? LastSeenAt { get; set; }

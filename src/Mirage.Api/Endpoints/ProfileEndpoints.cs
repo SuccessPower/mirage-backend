@@ -291,7 +291,8 @@ internal static class ProfileEndpoints
         var profile = await db.Profiles.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, cancellationToken);
         if (profile is null) return EndpointHelpers.NotFound(context, "Profile was not found.");
         var account = await db.Users.AsNoTracking().Where(user => user.Id == userId)
-            .Select(user => new { user.Email, user.IsActive, user.IsHidden }).SingleOrDefaultAsync(cancellationToken);
+            .Select(user => new { user.Email, user.IsActive, user.IsHidden, user.IsActivityEmailSubscribed })
+            .SingleOrDefaultAsync(cancellationToken);
         if (account is null || !account.IsActive) return EndpointHelpers.NotFound(context, "Profile was not found.");
 
         var visitorUserId = context.User.GetUserId();
@@ -333,7 +334,8 @@ internal static class ProfileEndpoints
 
             try
             {
-                await RecordProfileVisitAsync(userId, visitorUserId, profile, account.Email, db, notifications,
+                await RecordProfileVisitAsync(userId, visitorUserId, profile,
+                    account.IsActivityEmailSubscribed ? account.Email : null, db, notifications,
                     email, configuration, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -426,7 +428,8 @@ internal static class ProfileEndpoints
         var frontendUrl = (configuration["Frontend:BaseUrl"] ?? "https://mirage-ui-iota.vercel.app").TrimEnd('/');
         await email.SendProfileVisitEmailAsync(ownerEmail, visitedProfile.DisplayName, visitor.DisplayName,
             visitor.AvatarUrl, revealIdentity,
-            revealIdentity ? $"{frontendUrl}/profiles/{visitorUserId}" : frontendUrl, cancellationToken);
+            revealIdentity ? $"{frontendUrl}/profiles/{visitorUserId}" : frontendUrl,
+            ActivityEmailUnsubscribe.BuildUrl(frontendUrl, profileUserId, configuration), cancellationToken);
     }
 
     private static async Task<IResult> GetMine(HttpContext context, MirageDbContext db,

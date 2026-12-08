@@ -71,18 +71,22 @@ public sealed class AmazonSesEmailService : IEmailService
     public bool HasNotificationTemplate(NotificationType type) => EmailTemplates.HasTemplate(type);
 
     public Task SendProfileVisitEmailAsync(string toEmail, string displayName, string visitorName,
-        string? visitorAvatarUrl, bool revealIdentity, string profileUrl,
+        string? visitorAvatarUrl, bool revealIdentity, string profileUrl, string unsubscribeUrl,
         CancellationToken cancellationToken = default) =>
         SendAsync(toEmail,
             revealIdentity ? $"{visitorName} viewed your Mirage profile" : "Someone viewed your Mirage profile",
-            EmailTemplates.ProfileVisit(displayName, visitorName, visitorAvatarUrl, revealIdentity, profileUrl),
+            UnsubscribeNotice.AppendToBody(
+                EmailTemplates.ProfileVisit(displayName, visitorName, visitorAvatarUrl, revealIdentity, profileUrl),
+                unsubscribeUrl),
             cancellationToken);
 
     public Task SendNotificationEmailAsync(string toEmail, string displayName, NotificationType type, string title,
-        string body, string? actionUrl = null, string? actionLabel = null,
+        string body, string unsubscribeUrl, string? actionUrl = null, string? actionLabel = null,
         CancellationToken cancellationToken = default) =>
         SendAsync(toEmail, title,
-            EmailTemplates.Notification(type, displayName, title, body, actionUrl, actionLabel), cancellationToken);
+            UnsubscribeNotice.AppendToBody(
+                EmailTemplates.Notification(type, displayName, title, body, actionUrl, actionLabel), unsubscribeUrl),
+            cancellationToken);
 
     public Task<bool> SendContactEmailAsync(string recipientEmail, string senderName, string senderEmail,
         string country, string reason, string message, CancellationToken cancellationToken = default) =>
@@ -110,18 +114,22 @@ public sealed class AmazonSesEmailService : IEmailService
             EmailTemplates.ConductWarning(displayName, message, deadline, profileUrl), cancellationToken);
 
     public Task<bool> SendCelebrationEmailAsync(string toEmail, string displayName, CelebrationType type,
-        string storyUrl, CancellationToken cancellationToken = default)
+        string storyUrl, string unsubscribeUrl, CancellationToken cancellationToken = default)
     {
         var subject = type == CelebrationType.Birthday
             ? $"🎉 Happy Birthday, {displayName}!"
             : $"💍 Happy Anniversary, {displayName}!";
-        return SendAsync(toEmail, subject, EmailTemplates.Celebration(type, displayName, storyUrl), cancellationToken);
+        return SendAsync(toEmail, subject,
+            UnsubscribeNotice.AppendToBody(EmailTemplates.Celebration(type, displayName, storyUrl), unsubscribeUrl),
+            cancellationToken);
     }
 
     public Task<bool> SendReEngagementEmailAsync(string toEmail, string displayName, string title, string intro,
         string appUrl, IReadOnlyList<(string Heading, string Blurb, string Url)> highlights,
-        CancellationToken cancellationToken = default) =>
-        SendAsync(toEmail, title, EmailTemplates.ReEngagement(displayName, title, intro, appUrl, highlights),
+        string unsubscribeUrl, CancellationToken cancellationToken = default) =>
+        SendAsync(toEmail, title,
+            UnsubscribeNotice.AppendToBody(
+                EmailTemplates.ReEngagement(displayName, title, intro, appUrl, highlights), unsubscribeUrl),
             cancellationToken);
 
     public Task<bool> SendNewsletterAsync(string toEmail, string displayName, string subject, string title,
