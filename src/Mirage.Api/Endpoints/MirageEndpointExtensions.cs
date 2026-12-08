@@ -41,6 +41,7 @@ public static class MirageEndpointExtensions
         api.MapVendorEndpoints();
         api.MapCompanionEndpoints();
         api.MapNewsletterEndpoints();
+        api.MapWrapEndpoints();
         return endpoints;
     }
 }
