@@ -206,7 +206,9 @@ public enum NotificationType
     MentorEventPublished = 55,
     // A mentor or counsellor scheduled a private event for their group only — it is not on the
     // public events feed, so the notification is the only way anyone hears about it.
-    PrivateEventPublished = 56
+    PrivateEventPublished = 56,
+    // "Your Mirage Wrap is here" — sent once per member per year when the Wrap launches.
+    WrapReady = 57
 }
 
 public enum ProfessionalRole { Mentor = 1, Counsellor = 2 }

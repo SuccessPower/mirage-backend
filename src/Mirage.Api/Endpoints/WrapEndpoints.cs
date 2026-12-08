@@ -22,6 +22,7 @@ internal static class WrapEndpoints
         var admin = api.MapGroup("/admin/wrap").WithTags("Admin")
             .RequireAuthorization(MiragePolicy.PlatformAdmin);
         admin.MapGet("/{userId:guid}/{year:int}", GetForUser);
+        admin.MapPost("/announce/test", SendTestAnnouncement);
         return api;
     }
 
@@ -60,6 +61,16 @@ internal static class WrapEndpoints
         return summary is null
             ? EndpointHelpers.NotFound(context, "User was not found.")
             : ApiResults.Ok(context, summary, "Wrap retrieved successfully.");
+    }
+
+    // Sends the launch-day notification (in-app, push and email) to the calling admin only, so the
+    // copy and delivery can be checked before launch. Does not mark anyone else as announced.
+    private static async Task<IResult> SendTestAnnouncement(HttpContext context, WrapService wraps,
+        WrapAnnouncementService announcements, CancellationToken ct)
+    {
+        await announcements.SendAsync(context.User.GetUserId(), wraps.LaunchAt.Year, ct);
+        return ApiResults.Ok(context, new { Sent = true },
+            "Test Wrap announcement sent to you (in-app, push and email).");
     }
 
     private enum Access { None, Preview, Launched }

@@ -66,6 +66,8 @@ public sealed class NotificationService(IMirageDbContext db, IHubContext<Notific
         ,NotificationType.ProfessionalInviteRedeemed
         ,NotificationType.MentorshipPaymentReceived
         ,NotificationType.MentorEventPublished
+        // Once a year, on Wrap launch day (see WrapAnnouncementService).
+        ,NotificationType.WrapReady
     ];
 
     public async Task NotifyAsync(Guid userId, NotificationType type, string title, string body,

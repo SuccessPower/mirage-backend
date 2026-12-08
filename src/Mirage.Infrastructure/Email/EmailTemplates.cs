@@ -116,6 +116,7 @@ public static class EmailTemplates
         ,[NotificationType.ProfessionalInviteRedeemed] = ("Your invite was used", Teal)
         ,[NotificationType.MentorshipPaymentReceived] = ("Paid mentorship", Teal)
         ,[NotificationType.MentorEventPublished] = ("Event", Purple)
+        ,[NotificationType.WrapReady] = ("Mirage Wrap", Purple)
     };
 
     public static bool HasTemplate(NotificationType type) => TypeLabels.ContainsKey(type);
