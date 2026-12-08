@@ -13,8 +13,21 @@ public sealed class WrapOptions
     public DateTimeOffset LaunchAt { get; set; } = new(2026, 12, 24, 0, 0, 0, TimeSpan.FromHours(1));
     // Members who can preview their own Wrap before launch (case-insensitive).
     public string[] PreviewEmails { get; set; } = [];
-    // How long a computed Wrap is cached per member.
+    // Same as PreviewEmails, as one string separated by commas, semicolons or spaces,
+    // so a host like Render needs a single env var: Wrap__PreviewEmailList.
+    public string? PreviewEmailList { get; set; }
+    // How long a computed Wrap for the current year is cached per member.
     public int CacheMinutes { get; set; } = 15;
+    // Past years no longer change, so they are cached much longer.
+    public int PastYearCacheHours { get; set; } = 12;
+
+    public HashSet<string> AllPreviewEmails() =>
+        PreviewEmails
+            .Concat((PreviewEmailList ?? string.Empty)
+                .Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries))
+            .Select(e => e.Trim())
+            .Where(e => e.Length > 0)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 }
 
 // --- Response shape. Counts only: never message content, never who liked/visited/blocked. ---
@@ -65,24 +78,40 @@ public sealed record WrapMilestone(MilestoneType Type, DateTimeOffset Date);
 
 public sealed record WrapPersona(string Key, string Title, string Description);
 
-public sealed class WrapService(MirageDbContext db, IMemoryCache cache, IOptions<WrapOptions> options)
+public sealed class WrapService(MirageDbContext db, IMemoryCache cache, IOptionsMonitor<WrapOptions> options)
 {
+    private const string PreviewSetKey = "wrap:preview-emails";
+
     public async Task<WrapSummary?> GetAsync(Guid userId, int year, CancellationToken ct)
     {
         var key = $"wrap:{userId}:{year}";
         if (cache.TryGetValue(key, out WrapSummary? cached)) return cached;
         var summary = await BuildAsync(userId, year, ct);
         if (summary is not null)
-            cache.Set(key, summary, TimeSpan.FromMinutes(Math.Max(1, options.Value.CacheMinutes)));
+        {
+            var o = options.CurrentValue;
+            var ttl = year < DateTimeOffset.UtcNow.Year
+                ? TimeSpan.FromHours(Math.Max(1, o.PastYearCacheHours))
+                : TimeSpan.FromMinutes(Math.Max(1, o.CacheMinutes));
+            cache.Set(key, summary, ttl);
+        }
         return summary;
     }
 
-    public bool IsLaunched(DateTimeOffset now) => now >= options.Value.LaunchAt;
-    public DateTimeOffset LaunchAt => options.Value.LaunchAt;
+    public bool IsLaunched(DateTimeOffset now) => now >= options.CurrentValue.LaunchAt;
+    public DateTimeOffset LaunchAt => options.CurrentValue.LaunchAt;
+
+    // Parsed once and cached briefly, instead of scanning and trimming the list on every request.
+    private HashSet<string> PreviewSet => cache.GetOrCreate(PreviewSetKey, e =>
+    {
+        e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+        return options.CurrentValue.AllPreviewEmails();
+    })!;
+
+    public bool HasPreviewers => PreviewSet.Count > 0;
 
     public bool IsPreviewer(string? email) =>
-        !string.IsNullOrWhiteSpace(email) &&
-        options.Value.PreviewEmails.Any(x => string.Equals(x.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase));
+        !string.IsNullOrWhiteSpace(email) && PreviewSet.Contains(email.Trim());
 
     private async Task<WrapSummary?> BuildAsync(Guid me, int year, CancellationToken ct)
     {
@@ -126,6 +155,7 @@ public sealed class WrapService(MirageDbContext db, IMemoryCache cache, IOptions
         var busiestMonth = WrapCalculator.PeakIndex(monthly);
         var peakHour = WrapCalculator.PeakIndex(hourly);
         var perConversation = myMessages.GroupBy(m => m.MatchId).Select(g => g.Count()).ToList();
+        var byType = myMessages.GroupBy(m => m.Type).ToDictionary(g => g.Key, g => g.Count());
 
         var reactions = await db.ChatMessageReactions.AsNoTracking()
             .Where(r => r.UserId == me && r.CreatedAt >= from && r.CreatedAt < to)
@@ -142,10 +172,10 @@ public sealed class WrapService(MirageDbContext db, IMemoryCache cache, IOptions
             BusiestMonthCount: busiestMonth is null ? 0 : monthly[busiestMonth.Value],
             PeakHour: peakHour,
             Monthly: monthly,
-            Voice: myMessages.Count(m => m.Type == MessageType.Voice),
-            Photos: myMessages.Count(m => m.Type == MessageType.Image),
-            Gifs: myMessages.Count(m => m.Type == MessageType.Gif),
-            Stickers: myMessages.Count(m => m.Type == MessageType.Sticker),
+            Voice: byType.GetValueOrDefault(MessageType.Voice),
+            Photos: byType.GetValueOrDefault(MessageType.Image),
+            Gifs: byType.GetValueOrDefault(MessageType.Gif),
+            Stickers: byType.GetValueOrDefault(MessageType.Sticker),
             ReactionsGiven: reactions.Sum(r => r.Count),
             TopReaction: reactions.OrderByDescending(r => r.Count).Select(r => r.Emoji).FirstOrDefault());
 

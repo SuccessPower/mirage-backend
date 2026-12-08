@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Mirage.Api.Contracts;
 using Mirage.Api.Security;
@@ -67,6 +69,10 @@ internal static class WrapEndpoints
     {
         if (wraps.IsLaunched(DateTimeOffset.UtcNow)) return Access.Launched;
         if (context.User.IsInRole(MirageRoles.PlatformAdmin)) return Access.Preview;
+        if (!wraps.HasPreviewers) return Access.None; // no DB hit for ordinary members before launch
+
+        // The token carries the email; fall back to the DB only if it doesn't match (e.g. email changed).
+        if (wraps.IsPreviewer(context.User.FindFirstValue(JwtRegisteredClaimNames.Email))) return Access.Preview;
         var userId = context.User.GetUserId();
         var email = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(ct);
         return wraps.IsPreviewer(email) ? Access.Preview : Access.None;
