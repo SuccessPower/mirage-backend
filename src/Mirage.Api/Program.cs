@@ -101,6 +101,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMemoryCache();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddScoped<TokenService>();
+builder.Services.Configure<WrapOptions>(builder.Configuration.GetSection("Wrap"));
+builder.Services.AddScoped<WrapService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<PricingService>();
 builder.Services.AddScoped<RefundService>();
