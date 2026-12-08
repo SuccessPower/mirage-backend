@@ -22,7 +22,8 @@ public sealed class ProfileCompletionMiddleware(RequestDelegate next)
         // Accepting a Platform Manager invitation is what grants the role that exempts the caller from
         // onboarding, so the accept call itself must not be gated behind profile completion.
         "/api/v1/newsletters/platform-manager-invites/accept",
-        "/api/v1/newsletters/unsubscribe"
+        "/api/v1/newsletters/unsubscribe",
+        "/api/v1/email-preferences/unsubscribe"
     ];
 
     public async Task InvokeAsync(HttpContext context, MirageDbContext db)

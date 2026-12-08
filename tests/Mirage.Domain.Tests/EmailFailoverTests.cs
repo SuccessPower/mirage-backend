@@ -114,11 +114,49 @@ public sealed class EmailFailoverTests
         ]);
 
         await service.SendCelebrationEmailAsync("person@example.com", "Person", type,
-            "https://www.themiragehub.com/testimonials/123");
+            "https://www.themiragehub.com/testimonials/123",
+            "https://www.themiragehub.com/email-unsubscribe?token=abc");
 
         Assert.NotNull(transport.LastMessage);
         Assert.Contains(expectedSubject, transport.LastMessage.Subject, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("View your celebration", transport.LastMessage.Html);
+        Assert.Contains("href=\"https://www.themiragehub.com/email-unsubscribe?token=abc\"", transport.LastMessage.Html);
+    }
+
+    [Fact]
+    public async Task Send_ReEngagementEmail_IncludesUnsubscribeLink()
+    {
+        var transport = new StubTransport("ZeptoMail", configured: true, succeeds: true);
+        var service = CreateService([
+            transport,
+            new StubTransport("AmazonSes", configured: false, succeeds: false),
+            new StubTransport("Mailjet", configured: false, succeeds: false)
+        ]);
+
+        await service.SendReEngagementEmailAsync("person@example.com", "Person", "We've missed you, Person",
+            "it's been a while", "https://www.themiragehub.com",
+            [("Events", "See what's on.", "https://www.themiragehub.com/events")],
+            "https://www.themiragehub.com/email-unsubscribe?token=abc");
+
+        Assert.NotNull(transport.LastMessage);
+        Assert.Contains("Unsubscribe from these emails", transport.LastMessage.Html);
+        Assert.Contains("href=\"https://www.themiragehub.com/email-unsubscribe?token=abc\"", transport.LastMessage.Html);
+    }
+
+    [Fact]
+    public async Task Send_TransactionalEmail_HasNoUnsubscribeLink()
+    {
+        var transport = new StubTransport("ZeptoMail", configured: true, succeeds: true);
+        var service = CreateService([
+            transport,
+            new StubTransport("AmazonSes", configured: false, succeeds: false),
+            new StubTransport("Mailjet", configured: false, succeeds: false)
+        ]);
+
+        await service.SendPasswordResetEmailAsync("person@example.com", "Person", "https://www.themiragehub.com/reset");
+
+        Assert.NotNull(transport.LastMessage);
+        Assert.DoesNotContain("Unsubscribe", transport.LastMessage.Html);
     }
 
     private static ResilientEmailService CreateService(IEnumerable<IEmailTransport> transports,

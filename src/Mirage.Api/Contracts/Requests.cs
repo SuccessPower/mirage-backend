@@ -43,6 +43,8 @@ public sealed record InvitePlatformManagerRequest(string Email);
 public sealed record GrantPlatformManagerRequest(Guid UserId);
 public sealed record AcceptPlatformManagerInviteRequest(string Token);
 public sealed record UnsubscribeNewsletterRequest(string Token);
+public sealed record ActivityEmailSubscriptionRequest(bool IsSubscribed);
+public sealed record UnsubscribeActivityEmailRequest(string Token);
 
 public sealed record LoginRequest(string Email, string Password);
 public sealed record VerifyPasswordRequest(string Password);

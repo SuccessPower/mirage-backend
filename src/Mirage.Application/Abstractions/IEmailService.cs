@@ -28,13 +28,15 @@ public interface IEmailService
 
     // Dispatches to the dedicated template for `type` (see EmailTemplates.TypeTemplates in
     // Mirage.Infrastructure). Callers should check HasNotificationTemplate first.
+    // The automated, non-security emails below each carry an unsubscribeUrl, rendered in the footer.
     Task SendNotificationEmailAsync(string toEmail, string displayName, NotificationType type, string title,
-        string body, string? actionUrl = null, string? actionLabel = null, CancellationToken cancellationToken = default);
+        string body, string unsubscribeUrl, string? actionUrl = null, string? actionLabel = null,
+        CancellationToken cancellationToken = default);
 
     bool HasNotificationTemplate(NotificationType type);
 
     Task SendProfileVisitEmailAsync(string toEmail, string displayName, string visitorName,
-        string? visitorAvatarUrl, bool revealIdentity, string profileUrl,
+        string? visitorAvatarUrl, bool revealIdentity, string profileUrl, string unsubscribeUrl,
         CancellationToken cancellationToken = default);
 
     Task<bool> SendContactEmailAsync(string recipientEmail, string senderName, string senderEmail,
@@ -59,13 +61,13 @@ public interface IEmailService
     // Sent alongside the in-app celebration post (see CelebrationPostService) when a member's
     // birthday or wedding anniversary falls on today's date.
     Task<bool> SendCelebrationEmailAsync(string toEmail, string displayName, CelebrationType type,
-        string storyUrl, CancellationToken cancellationToken = default);
+        string storyUrl, string unsubscribeUrl, CancellationToken cancellationToken = default);
 
     // The "we've missed you" nudge for dormant accounts (see ReEngagementService). `highlights`
     // is the caller-composed tour of the app, since it varies by relationship status.
     Task<bool> SendReEngagementEmailAsync(string toEmail, string displayName, string title, string intro,
         string appUrl, IReadOnlyList<(string Heading, string Blurb, string Url)> highlights,
-        CancellationToken cancellationToken = default);
+        string unsubscribeUrl, CancellationToken cancellationToken = default);
 
     Task<bool> SendNewsletterAsync(string toEmail, string displayName, string subject, string title,
         string excerpt, string contentHtml, IReadOnlyList<string> imageUrls, string newsletterUrl,

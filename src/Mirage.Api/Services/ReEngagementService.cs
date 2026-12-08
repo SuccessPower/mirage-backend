@@ -28,7 +28,7 @@ public sealed class ReEngagementService(MirageDbContext db, IEmailService email,
 
         var candidates = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && !user.IsDeleted && user.EmailConfirmed
-                && user.Email != null && user.Email != SystemAccounts.MirageTeamEmail
+                && user.IsActivityEmailSubscribed && user.Email != null && user.Email != SystemAccounts.MirageTeamEmail
                 && user.ReEngagementEmailCount < MaxEmailsPerLapse
                 && user.LastLoginAt != null && user.LastLoginAt <= idleSince
                 // First in the series once they cross the idle threshold, then one a week.
@@ -59,7 +59,8 @@ public sealed class ReEngagementService(MirageDbContext db, IEmailService email,
             // both send off the same stale value.
             var sent = await email.SendReEngagementEmailAsync(candidate.Email!, displayName,
                 $"We've missed you, {displayName}", Intro(isMarried), appUrl,
-                Highlights(appUrl, isMarried), cancellationToken);
+                Highlights(appUrl, isMarried),
+                ActivityEmailUnsubscribe.BuildUrl(appUrl, candidate.Id, configuration), cancellationToken);
 
             if (!sent)
             {
