@@ -20,6 +20,11 @@ public sealed class WrapOptions
     public int CacheMinutes { get; set; } = 15;
     // Past years no longer change, so they are cached much longer.
     public int PastYearCacheHours { get; set; } = 12;
+    // Launch-day "your Wrap is here" notification + push + email (see WrapAnnouncementService).
+    // Turn off on any environment that shares a database with another one that is announcing.
+    public bool AnnounceEnabled { get; set; } = true;
+    // Members who join after launch are still told about their Wrap, but only for this long.
+    public int AnnounceForDays { get; set; } = 21;
 
     public HashSet<string> AllPreviewEmails() =>
         PreviewEmails

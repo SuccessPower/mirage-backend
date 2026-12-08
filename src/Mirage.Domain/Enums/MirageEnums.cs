@@ -212,7 +212,9 @@ public enum NotificationType
     CommunityPost = 57,
     // A message in a couple friendship thread. Collapsed to one unread notification per thread
     // so a lively conversation is one buzz, not one per line.
-    CoupleFriendMessage = 58
+    CoupleFriendMessage = 58,
+    // "Your Mirage Wrap is here" — sent once per member per year when the Wrap launches.
+    WrapReady = 59
 }
 
 // The kinds of shared space a member can mute notifications for — see NotificationMute.
